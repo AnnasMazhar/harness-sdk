@@ -7,12 +7,12 @@ from uuid import uuid4
 
 import boto3
 import pytest
-from botocore.client import ClientError
 
 from strands import Agent
 from strands.models.openai_responses import OpenAIResponsesModel
 from strands.session.snapshot_session_manager import SnapshotSessionManager
 from strands.storage import LocalFileStorage, S3Storage
+from tests_integ._s3 import ensure_bucket
 from tests_integ.models.providers import openai as openai_provider
 
 # yellow_img imported from conftest
@@ -32,11 +32,7 @@ def bucket_name():
     # while the message log keys under "session_<id>", so the two cannot collide.
     bucket_name = f"test-strands-session-bucket-{boto3.client('sts').get_caller_identity()['Account']}"
     s3_client = boto3.resource("s3", region_name="us-west-2")
-    try:
-        s3_client.create_bucket(Bucket=bucket_name, CreateBucketConfiguration={"LocationConstraint": "us-west-2"})
-    except ClientError as error:
-        if "BucketAlreadyOwnedByYou" not in str(error):
-            raise error
+    ensure_bucket(s3_client, bucket_name)
     yield bucket_name
 
 

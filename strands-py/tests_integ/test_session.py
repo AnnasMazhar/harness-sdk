@@ -6,13 +6,13 @@ from uuid import uuid4
 
 import boto3
 import pytest
-from botocore.client import ClientError
 
 from strands import Agent
 from strands.agent.conversation_manager.sliding_window_conversation_manager import SlidingWindowConversationManager
 from strands.models.openai_responses import OpenAIResponsesModel
 from strands.session.file_session_manager import FileSessionManager
 from strands.session.s3_session_manager import S3SessionManager
+from tests_integ._s3 import ensure_bucket
 from tests_integ.models.providers import openai as openai_provider
 
 # yellow_img imported from conftest
@@ -29,11 +29,7 @@ def temp_dir():
 def bucket_name():
     bucket_name = f"test-strands-session-bucket-{boto3.client('sts').get_caller_identity()['Account']}"
     s3_client = boto3.resource("s3", region_name="us-west-2")
-    try:
-        s3_client.create_bucket(Bucket=bucket_name, CreateBucketConfiguration={"LocationConstraint": "us-west-2"})
-    except ClientError as e:
-        if "BucketAlreadyOwnedByYou" not in str(e):
-            raise e
+    ensure_bucket(s3_client, bucket_name)
     yield bucket_name
 
 
