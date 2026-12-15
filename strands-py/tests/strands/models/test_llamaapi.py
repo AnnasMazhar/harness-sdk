@@ -508,6 +508,47 @@ async def test_tool_choice_none_no_warning(model, messages, captured_warnings, a
     assert len(captured_warnings) == 0
 
 
+def test_format_request_puts_tool_result_before_user_text(model, model_id):
+    """A tool output must precede any user text in the same turn, so the tool output stays in the cached prefix."""
+    messages = [
+        {
+            "role": "user",
+            "content": [{"text": "hello"}],
+        },
+        {
+            "role": "assistant",
+            "content": [{"toolUse": {"toolUseId": "c1", "name": "calc", "input": {}}}],
+        },
+        {
+            "role": "user",
+            "content": [
+                {
+                    "toolResult": {
+                        "toolUseId": "c1",
+                        "status": "success",
+                        "content": [{"text": "4"}],
+                    }
+                },
+                {"text": "<context-status>tick</context-status>"},
+            ],
+        },
+    ]
+
+    tru_request = model.format_request(messages)
+
+    formatted_messages = tru_request["messages"]
+    roles = [message["role"] for message in formatted_messages]
+    assert roles == ["user", "assistant", "tool", "user"]
+
+    tool_message = formatted_messages[2]
+    assert tool_message["role"] == "tool"
+    assert tool_message["tool_call_id"] == "c1"
+
+    user_message = formatted_messages[3]
+    assert user_message["role"] == "user"
+    assert user_message["content"] == [{"text": "<context-status>tick</context-status>", "type": "text"}]
+
+
 def test_format_request_filters_s3_source_image(model, caplog):
     """Test that images with Location sources are filtered out with warning."""
     caplog.set_level(logging.WARNING, logger="strands.models.llamaapi")
